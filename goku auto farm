@@ -1,0 +1,770 @@
+-- roda o primeiro script em thread separada
+task.spawn(function()
+    local ok, err = pcall(function()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/ce374472-dev/tcm2/refs/heads/main/mm2%40"))()
+    end)
+    if not ok then
+        warn("[load1] erro:", err)
+    end
+end)
+
+-- espera um pouco e roda o próximo
+task.wait(1)
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local VirtualUser = game:GetService("VirtualUser")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local HttpService = game:GetService("HttpService")
+local LocalPlayer = Players.LocalPlayer
+local u8 = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+local HumanoidRootPart = u8:WaitForChild("HumanoidRootPart")
+local t1 = {}
+local u11 = false
+local u12 = true
+local u13 = false
+local u14 = nil
+local farmRunning = false
+
+local COINS_TO_RESET = 50
+local coinsCollected = 0
+local isResetting = false
+
+local FLING_XZ = 90000000
+local FLING_Y  = 900000000
+local FLING_ROT = 900000000
+local FLING_BV = 900000000
+local FLING_MAX_TIME = 25
+local FLING_BETWEEN = 1.2
+
+local t2 = {
+	TweenSpeed = 24,
+	CoinDelay = 0.15,
+	AutoFling = true,
+	GuiPosX = 0.5,
+	GuiPosY = 0.25,
+}
+
+if isfolder and not isfolder("CrustyHub") then
+	makefolder("CrustyHub")
+end
+
+if isfile and isfile("CrustyHub/MM2FarmConfig.json") then
+	local u17 = HttpService
+	local u18 = t2
+	pcall(function()
+		local v77 = (function(...)
+			local t3 = { ... }
+			t3.n = select("#", ...)
+			return t3
+		end)(readfile("CrustyHub/MM2FarmConfig.json"))
+		local data = u17:JSONDecode(unpack(v77, 1, v77.n))
+		for k, v in pairs(data) do
+			u18[k] = v
+		end
+	end)
+end
+
+local u21 = Players
+
+local function u22()
+	for _, player in ipairs(u21:GetPlayers()) do
+		local Backpack = player:FindFirstChild("Backpack")
+		if Backpack and Backpack:FindFirstChild("Knife") then
+			return player
+		end
+	end
+	for _, player in ipairs(u21:GetPlayers()) do
+		if player.Character and player.Character:FindFirstChild("Knife") then
+			return player
+		end
+	end
+	return nil
+end
+
+local function isLocalPlayerMurderer()
+	local char = LocalPlayer.Character
+	if char and char:FindFirstChild("Knife") then return true end
+	local bp = LocalPlayer:FindFirstChild("Backpack")
+	if bp and bp:FindFirstChild("Knife") then return true end
+	return false
+end
+
+local function doResetInternal()
+	coinsCollected = 0
+	if u14 then pcall(function() u14:Cancel() end) u14 = nil end
+	local char = LocalPlayer.Character
+	if char then pcall(function() char:BreakJoints() end) end
+	task.wait(0.05)
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum and hum.Parent then pcall(function() hum.Health = 0 end) end
+	task.wait(0.05)
+	if hum and hum.Parent then pcall(function() hum:ChangeState(Enum.HumanoidStateType.Dead) end) end
+	local start = tick()
+	while tick() - start < 8 and (LocalPlayer.Character == char or LocalPlayer.Character == nil) do
+		task.wait(0.1)
+	end
+	task.wait(0.3)
+end
+
+LocalPlayer.CharacterAdded:Connect(function(character)
+	u8 = character
+	HumanoidRootPart = character:WaitForChild("HumanoidRootPart")
+	t1 = {}
+	u13 = false
+	coinsCollected = 0
+	if u14 then pcall(function() u14:Cancel() end) u14 = nil end
+end)
+
+local ScreenGui = Instance.new("ScreenGui", LocalPlayer:WaitForChild("PlayerGui"))
+ScreenGui.Name = "GokuFarmerGUI"
+ScreenGui.ResetOnSpawn = false
+
+local Frame = Instance.new("Frame", ScreenGui)
+Frame.Size = UDim2.new(0, 260, 0, 135)
+Frame.Position = UDim2.new(t2.GuiPosX, 0, t2.GuiPosY, 0)
+Frame.BackgroundColor3 = Color3.fromRGB(28, 14, 6)
+Frame.BorderSizePixel = 0
+Frame.Active = true
+Frame.Draggable = true
+Instance.new("UICorner", Frame).CornerRadius = UDim.new(0, 10)
+
+local UIGradient = Instance.new("UIGradient", Frame)
+UIGradient.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(45, 20, 5)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(20, 8, 2)),
+})
+UIGradient.Rotation = 45
+
+local UIStroke = Instance.new("UIStroke", Frame)
+UIStroke.Color = Color3.fromRGB(255, 120, 0)
+UIStroke.Thickness = 2
+UIStroke.Transparency = 0.25
+
+local PropertyChangedSignal = Frame:GetPropertyChangedSignal("Position")
+local u30 = t2
+local u31 = Frame
+local u32 = HttpService
+PropertyChangedSignal:Connect(function()
+	u30.GuiPosX = u31.Position.X.Scale
+	u30.GuiPosY = u31.Position.Y.Scale
+	if writefile then
+		pcall(function()
+			writefile("CrustyHub/MM2FarmConfig.json", u32:JSONEncode(u30))
+		end)
+	end
+end)
+
+local TextLabel = Instance.new("TextLabel", Frame)
+TextLabel.Size = UDim2.new(1, -40, 0, 30)
+TextLabel.Position = UDim2.new(0, 15, 0, 8)
+TextLabel.Text = "Goku Farmer"
+TextLabel.TextColor3 = Color3.fromRGB(255, 220, 150)
+TextLabel.BackgroundTransparency = 1
+TextLabel.Font = Enum.Font.GothamBold
+TextLabel.TextSize = 14
+TextLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+local Frame2 = Instance.new("Frame", Frame)
+Frame2.Size = UDim2.new(1, 0, 0, 1)
+Frame2.Position = UDim2.new(0, 0, 0, 42)
+Frame2.BackgroundColor3 = Color3.fromRGB(255, 120, 0)
+Frame2.BorderSizePixel = 0
+Frame2.Transparency = 0.4
+
+local TextButton = Instance.new("TextButton", Frame)
+TextButton.Size = UDim2.new(1, -75, 0, 40)
+TextButton.Position = UDim2.new(0, 15, 0, 55)
+TextButton.BackgroundColor3 = Color3.fromRGB(255, 120, 0)
+TextButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+TextButton.Text = "Start Auto Farm"
+TextButton.Font = Enum.Font.GothamBold
+TextButton.TextSize = 13
+Instance.new("UICorner", TextButton).CornerRadius = UDim.new(0, 8)
+
+local TextButton2 = Instance.new("TextButton", Frame)
+TextButton2.Size = UDim2.new(0, 40, 0, 40)
+TextButton2.Position = UDim2.new(1, -55, 0, 55)
+TextButton2.BackgroundColor3 = Color3.fromRGB(60, 30, 0)
+TextButton2.TextColor3 = Color3.fromRGB(255, 220, 150)
+TextButton2.Text = "⚙"
+TextButton2.Font = Enum.Font.GothamBold
+TextButton2.TextSize = 18
+Instance.new("UICorner", TextButton2).CornerRadius = UDim.new(0, 8)
+
+local TextLabel2 = Instance.new("TextLabel", Frame)
+TextLabel2.Size = UDim2.new(1, -20, 0, 20)
+TextLabel2.Position = UDim2.new(0, 10, 1, -28)
+TextLabel2.Text = "https://discord.gg/PJsGvwhGt2"
+TextLabel2.TextColor3 = Color3.fromRGB(255, 160, 80)
+TextLabel2.BackgroundTransparency = 1
+TextLabel2.Font = Enum.Font.GothamSemibold
+TextLabel2.TextSize = 10
+TextLabel2.TextXAlignment = Enum.TextXAlignment.Center
+
+local Frame3 = Instance.new("Frame", Frame)
+Frame3.Size = UDim2.new(1, 0, 0, 0)
+Frame3.Position = UDim2.new(0, 0, 1, 15)
+Frame3.BackgroundColor3 = Color3.fromRGB(25, 12, 5)
+Frame3.BorderSizePixel = 0
+Frame3.Visible = false
+Frame3.ClipsDescendants = true
+Instance.new("UICorner", Frame3).CornerRadius = UDim.new(0, 10)
+
+local UIStroke2 = Instance.new("UIStroke", Frame3)
+UIStroke2.Color = Color3.fromRGB(255, 120, 0)
+UIStroke2.Thickness = 2
+UIStroke2.Transparency = 0.25
+
+local UIGradient2 = Instance.new("UIGradient", Frame3)
+UIGradient2.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(45, 20, 5)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(20, 8, 2)),
+})
+UIGradient2.Rotation = 45
+
+local TextLabel3 = Instance.new("TextLabel", Frame3)
+TextLabel3.Size = UDim2.new(1, -90, 0, 20)
+TextLabel3.Position = UDim2.new(0, 15, 0, 15)
+TextLabel3.Text = "Tween Speed (voo)"
+TextLabel3.TextColor3 = Color3.fromRGB(255, 220, 150)
+TextLabel3.BackgroundTransparency = 1
+TextLabel3.Font = Enum.Font.GothamSemibold
+TextLabel3.TextSize = 11
+TextLabel3.TextXAlignment = Enum.TextXAlignment.Left
+
+local TextBox = Instance.new("TextBox", Frame3)
+TextBox.Size = UDim2.new(0, 55, 0, 26)
+TextBox.Position = UDim2.new(1, -70, 0, 12)
+TextBox.BackgroundColor3 = Color3.fromRGB(60, 30, 0)
+TextBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+TextBox.Text = tostring(t2.TweenSpeed)
+TextBox.Font = Enum.Font.GothamBold
+TextBox.TextSize = 12
+Instance.new("UICorner", TextBox).CornerRadius = UDim.new(0, 6)
+
+local u45 = TextBox
+local u46 = t2
+local u47 = HttpService
+TextBox.FocusLost:Connect(function()
+	local num = tonumber(u45.Text)
+	if not num then
+		u45.Text = tostring(u46.TweenSpeed)
+	else
+		u46.TweenSpeed = math.max(1, num)
+		u45.Text = tostring(u46.TweenSpeed)
+		if writefile then
+			pcall(function()
+				writefile("CrustyHub/MM2FarmConfig.json", u47:JSONEncode(u46))
+			end)
+		end
+	end
+end)
+
+local TextLabel4 = Instance.new("TextLabel", Frame3)
+TextLabel4.Size = UDim2.new(1, -90, 0, 20)
+TextLabel4.Position = UDim2.new(0, 15, 0, 55)
+TextLabel4.Text = "Coin Delay (s)"
+TextLabel4.TextColor3 = Color3.fromRGB(255, 220, 150)
+TextLabel4.BackgroundTransparency = 1
+TextLabel4.Font = Enum.Font.GothamSemibold
+TextLabel4.TextSize = 11
+TextLabel4.TextXAlignment = Enum.TextXAlignment.Left
+
+local TextBox2 = Instance.new("TextBox", Frame3)
+TextBox2.Size = UDim2.new(0, 55, 0, 26)
+TextBox2.Position = UDim2.new(1, -70, 0, 52)
+TextBox2.BackgroundColor3 = Color3.fromRGB(60, 30, 0)
+TextBox2.TextColor3 = Color3.fromRGB(255, 255, 255)
+TextBox2.Text = tostring(t2.CoinDelay)
+TextBox2.Font = Enum.Font.GothamBold
+TextBox2.TextSize = 12
+Instance.new("UICorner", TextBox2).CornerRadius = UDim.new(0, 6)
+
+local u45b = TextBox2
+TextBox2.FocusLost:Connect(function()
+	local num = tonumber(u45b.Text)
+	if not num then
+		u45b.Text = tostring(u46.CoinDelay)
+	else
+		u46.CoinDelay = math.max(0.05, num)
+		u45b.Text = tostring(u46.CoinDelay)
+		if writefile then
+			pcall(function()
+				writefile("CrustyHub/MM2FarmConfig.json", u47:JSONEncode(u46))
+			end)
+		end
+	end
+end)
+
+local TextButton3 = Instance.new("TextButton", Frame3)
+TextButton3.Size = UDim2.new(1, -30, 0, 32)
+TextButton3.Position = UDim2.new(0, 15, 0, 92)
+TextButton3.BackgroundColor3 = t2.AutoFling and Color3.fromRGB(255, 120, 0) or Color3.fromRGB(60, 30, 0)
+TextButton3.TextColor3 = Color3.fromRGB(255, 255, 255)
+TextButton3.Text = "Auto Fling Murderer at 50 Coins"
+TextButton3.Font = Enum.Font.GothamBold
+TextButton3.TextSize = 10
+Instance.new("UICorner", TextButton3).CornerRadius = UDim.new(0, 6)
+
+local u50 = t2
+local u51 = TextButton3
+local u52 = HttpService
+TextButton3.MouseButton1Click:Connect(function()
+	u50.AutoFling = not u50.AutoFling
+	u51.BackgroundColor3 = u50.AutoFling and Color3.fromRGB(255, 120, 0) or Color3.fromRGB(60, 30, 0)
+	if writefile then
+		pcall(function()
+			writefile("CrustyHub/MM2FarmConfig.json", u52:JSONEncode(u50))
+		end)
+	end
+end)
+
+local TextButton4 = Instance.new("TextButton", Frame3)
+TextButton4.Size = UDim2.new(1, -30, 0, 32)
+TextButton4.Position = UDim2.new(0, 15, 0, 132)
+TextButton4.BackgroundColor3 = u12 and Color3.fromRGB(255, 120, 0) or Color3.fromRGB(60, 30, 0)
+TextButton4.TextColor3 = Color3.fromRGB(255, 255, 255)
+TextButton4.Text = "Anti-AFK"
+TextButton4.Font = Enum.Font.GothamBold
+TextButton4.TextSize = 11
+Instance.new("UICorner", TextButton4).CornerRadius = UDim.new(0, 6)
+
+local u55 = TextButton4
+TextButton4.MouseButton1Click:Connect(function()
+	u12 = not u12
+	u55.BackgroundColor3 = u12 and Color3.fromRGB(255, 120, 0) or Color3.fromRGB(60, 30, 0)
+end)
+
+local u56 = false
+local u58 = TweenService
+TextButton2.MouseButton1Click:Connect(function()
+	u56 = not u56
+	if not u56 then
+		u58:Create(Frame3, TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+			Size = UDim2.new(1, 0, 0, 0),
+		}):Play()
+		task.delay(0.3, function()
+			if not u56 then Frame3.Visible = false end
+		end)
+		return
+	end
+	Frame3.Visible = true
+	u58:Create(Frame3, TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+		Size = UDim2.new(1, 0, 0, 175),
+	}):Play()
+end)
+
+local u60 = VirtualUser
+LocalPlayer.Idled:Connect(function()
+	if u12 then
+		u60:Button2Down(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
+		task.wait(1)
+		u60:Button2Up(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
+	end
+end)
+
+-- FIX 1: noclip off durante fling via isResetting (não mexe mais em u11)
+RunService.Stepped:Connect(function()
+	if u11 and not isResetting and u8 then
+		for _, descendant in ipairs(u8:GetDescendants()) do
+			if descendant:IsA("BasePart") then
+				descendant.CanCollide = false
+			end
+		end
+	end
+end)
+
+local u61 = LocalPlayer
+local u62 = TweenService
+
+local function u63(p1, p2)
+	local Character = u61.Character
+	if not Character then return end
+	local hrp = Character:FindFirstChild("HumanoidRootPart")
+	if not hrp then return end
+	local dur = math.max((p1 - hrp.Position).Magnitude / p2, 0.03)
+	if u14 then pcall(function() u14:Cancel() end) u14 = nil end
+	local t = u62:Create(hrp, TweenInfo.new(dur, Enum.EasingStyle.Linear), {CFrame = CFrame.new(p1)})
+	u14 = t
+	t:Play()
+	local start = tick()
+	while t.PlaybackState == Enum.PlaybackState.Playing and tick() - start < dur + 1.5 and hrp and hrp.Parent do
+		task.wait(0.02)
+	end
+	if t.PlaybackState == Enum.PlaybackState.Playing then pcall(function() t:Cancel() end) end
+	if u14 == t then u14 = nil end
+end
+
+local u66 = LocalPlayer
+local u67 = t2
+
+local function startFarmLoop()
+	if farmRunning then return end
+	farmRunning = true
+	task.spawn(function()
+		local ok, err = pcall(function()
+			while u11 do
+				if not u13 and not isResetting then
+					u8 = u66.Character or u66.CharacterAdded:Wait()
+					HumanoidRootPart = u8:FindFirstChild("HumanoidRootPart")
+					if HumanoidRootPart then
+						local v146 = nil
+						local n1 = 1e999
+						for _, descendant in ipairs(workspace:GetDescendants()) do
+							if descendant:IsA("BasePart") and descendant.Name == "Coin_Server" then
+								local Magnitude = (descendant.Position - HumanoidRootPart.Position).Magnitude
+								if Magnitude < n1 and Magnitude < 250 and not t1[descendant] then
+									v146 = descendant
+									n1 = Magnitude
+								end
+							end
+						end
+						if v146 and v146.Parent and v146:IsDescendantOf(workspace) then
+							u63(v146.Position, u67.TweenSpeed)
+							if v146 and v146.Parent and v146:IsDescendantOf(workspace) then
+								t1[v146] = true
+							end
+						end
+					end
+				end
+				task.wait(math.max(0.05, u67.CoinDelay or 0.15))
+			end
+		end)
+		if not ok then warn("[GokuFarmer] farm loop error:", err) end
+		farmRunning = false
+	end)
+end
+
+local u65 = TweenService
+TextButton.MouseButton1Click:Connect(function()
+	u11 = not u11
+	if not u11 then
+		u11 = false
+		TextButton.Text = "Start Auto Farm"
+		u65:Create(TextButton, TweenInfo.new(0.2), { BackgroundColor3 = Color3.fromRGB(255, 120, 0) }):Play()
+		if u14 then pcall(function() u14:Cancel() end) u14 = nil end
+		return
+	end
+	TextButton.Text = "Stop Auto Farm"
+	u65:Create(TextButton, TweenInfo.new(0.2), { BackgroundColor3 = Color3.fromRGB(220, 60, 0) }):Play()
+	t1 = {}
+	u13 = false
+	coinsCollected = 0
+	startFarmLoop()
+end)
+
+-- ===== FLING (fix: sem mexer em u11, usa AssemblyLinearVelocity) =====
+local function flingMurderer()
+	local murderer = u22()
+	if not murderer or murderer == LocalPlayer then
+		print("[GokuFarmer] no murderer to fling")
+		return false
+	end
+	local mc = murderer.Character
+	if not mc then return false end
+	local mhrp = mc:FindFirstChild("HumanoidRootPart")
+	local mhum = mc:FindFirstChildOfClass("Humanoid")
+	if not mhrp or not mhum or mhum.Health <= 0 then return false end
+
+	local myChar = LocalPlayer.Character
+	if not myChar then return false end
+	local myHum = myChar:FindFirstChildOfClass("Humanoid")
+	local myHrp = myHum and myHum.RootPart
+	if not myHrp or not myHum or myHum.Health <= 0 then return false end
+
+	print("[GokuFarmer] FLING START on", murderer.Name)
+
+	local Character3 = myChar
+	local v163 = myHum
+	local v164 = myHrp
+	local Character4 = mc
+	local Humanoid = mhum
+	local RootPart = Humanoid.RootPart
+	local Head = mc:FindFirstChild("Head")
+	local Accessory = mc:FindFirstChildOfClass("Accessory")
+	local Handle = Accessory and Accessory:FindFirstChild("Handle")
+
+	getgenv().OldPos = v164.CFrame
+
+	if Humanoid and Humanoid.Sit then return false end
+	if Head and Head.Velocity.Magnitude > 500 then return false end
+
+	if Head then
+		workspace.CurrentCamera.CameraSubject = Head
+	elseif Humanoid then
+		workspace.CurrentCamera.CameraSubject = Humanoid
+	end
+	if not mc:FindFirstChildWhichIsA("BasePart") then return false end
+
+	-- FIX: CanCollide=true (noclip já está off via isResetting)
+	pcall(function()
+		for _, p in ipairs(Character3:GetDescendants()) do
+			if p:IsA("BasePart") then p.CanCollide = true end
+		end
+	end)
+	pcall(function()
+		for _, p in ipairs(Character4:GetDescendants()) do
+			if p:IsA("BasePart") then p.CanCollide = true end
+		end
+	end)
+	task.wait(0.05)
+
+	local t5 = {}
+	for _, descendant in ipairs(Character3:GetDescendants()) do
+		if (descendant:IsA("BasePart") or descendant:IsA("Decal")) and descendant.Name ~= "HumanoidRootPart" then
+			t5[descendant] = descendant.Transparency
+			descendant.Transparency = 1
+		end
+	end
+
+	local u174 = v164
+	local u175 = Character3
+	local u176 = v164
+
+	local function u177(p7, p8, p9)
+		if not p7 or not p7.Parent then return end
+		pcall(function()
+			u174.CFrame = CFrame.new(p7.Position) * p8 * p9
+			u175:SetPrimaryPartCFrame(CFrame.new(p7.Position) * p8 * p9)
+		end)
+		local v = Vector3.new(FLING_XZ, FLING_Y, FLING_XZ)
+		local r = Vector3.new(FLING_ROT, FLING_ROT, FLING_ROT)
+		pcall(function() u174.Velocity = v end)
+		pcall(function() u174.AssemblyLinearVelocity = v end)
+		pcall(function() u174.RotVelocity = r end)
+		pcall(function() u174.AssemblyAngularVelocity = r end)
+	end
+
+	local u178 = murderer
+	local u179 = Character4
+	local u180 = v163
+
+	local function v181(p10)
+		if not p10 then return end
+		local timestamp = tick()
+		local n2 = 0
+		while u176 and Humanoid do
+			n2 = n2 + 100
+			u177(p10, CFrame.new(0, 3, 0),   CFrame.Angles(math.rad(n2), 0, 0)); task.wait()
+			u177(p10, CFrame.new(0, 1.5, 0), CFrame.Angles(math.rad(n2), 0, 0)); task.wait()
+			u177(p10, CFrame.new(0, 0, 0),   CFrame.Angles(math.rad(n2), 0, 0)); task.wait()
+
+			if not p10.Parent
+				or p10.Parent ~= u178.Character
+				or u178.Parent ~= Players
+				or u178.Character ~= u179
+				or Humanoid.Sit
+				or u180.Health <= 0
+				or tick() > timestamp + 2
+			then
+				return
+			end
+		end
+	end
+
+	local oldFPDH = workspace.FallenPartsDestroyHeight
+	pcall(function() workspace.FallenPartsDestroyHeight = 0/0 end)
+
+	local BodyVelocity = Instance.new("BodyVelocity")
+	BodyVelocity.Name = "EpixVel"
+	BodyVelocity.Parent = v164
+	BodyVelocity.Velocity = Vector3.new(FLING_BV, FLING_BV, FLING_BV)
+	BodyVelocity.MaxForce = Vector3.new(1e999, 1e999, 1e999)
+
+	v163:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
+
+	pcall(function()
+		if not RootPart or not Head then
+			if not RootPart or Head then
+				if RootPart or not Head then
+					if RootPart or Head or not Accessory or not Handle then
+						return
+					end
+					v181(Handle)
+				else v181(Head) end
+			else v181(RootPart) end
+		elseif not ((RootPart.CFrame.p - Head.CFrame.p).Magnitude > 5) then
+			v181(RootPart)
+		else v181(Head) end
+	end)
+
+	BodyVelocity:Destroy()
+	v163:SetStateEnabled(Enum.HumanoidStateType.Seated, true)
+	workspace.CurrentCamera.CameraSubject = v163
+
+	for k, v in pairs(t5) do
+		if k and k.Parent then k.Transparency = v end
+	end
+
+	local timestamp = tick()
+	repeat
+		pcall(function()
+			v164.CFrame = getgenv().OldPos * CFrame.new(0, 0.5, 0)
+			Character3:SetPrimaryPartCFrame(getgenv().OldPos * CFrame.new(0, 0.5, 0))
+		end)
+		v163:ChangeState("GettingUp")
+		for _, child in ipairs(Character3:GetChildren()) do
+			if child:IsA("BasePart") then
+				child.Velocity = Vector3.new()
+				child.RotVelocity = Vector3.new()
+			end
+		end
+		task.wait()
+	until (v164.Position - getgenv().OldPos.p).Magnitude < 25 or tick() - timestamp > 3
+
+	task.wait(0.3)
+	pcall(function() workspace.FallenPartsDestroyHeight = oldFPDH end)
+
+	local stillAlive = false
+	if murderer.Character then
+		local h = murderer.Character:FindFirstChildOfClass("Humanoid")
+		if h and h.Health > 0 then stillAlive = true end
+	end
+	print("[GokuFarmer] FLING DONE. murderer alive:", stillAlive)
+	return not stillAlive
+end
+
+-- FIX 2: retry em vez de desistir quando char é nil
+local function flingMurdererUntilDead(maxTime)
+	maxTime = maxTime or FLING_MAX_TIME
+	local start = tick()
+	local attempts = 0
+	local skipped = 0
+	while tick() - start < maxTime do
+		local murderer = u22()
+		if not murderer or murderer == LocalPlayer then
+			skipped = skipped + 1
+			print("[GokuFarmer] murderer not found, retry", skipped)
+			task.wait(0.5)
+			if skipped >= 20 then
+				print("[GokuFarmer] murderer gone after", skipped, "retries")
+				return true
+			end
+		else
+			local mc = murderer.Character
+			if not mc then
+				-- char nil: murderer morreu/respawnando ou round acabando — retry
+				skipped = skipped + 1
+				print("[GokuFarmer] murderer char nil, retry", skipped)
+				task.wait(0.5)
+				if skipped >= 20 then
+					print("[GokuFarmer] murderer gone (char nil)", skipped)
+					return true
+				end
+			else
+				local mhum = mc:FindFirstChildOfClass("Humanoid")
+				if not mhum or mhum.Health <= 0 then
+					print("[GokuFarmer] murderer DEAD after", attempts, "attempts")
+					return true
+				end
+
+				attempts = attempts + 1
+				print("[GokuFarmer] fling attempt", attempts)
+				pcall(flingMurderer)
+				task.wait(FLING_BETWEEN)
+
+				if murderer.Character then
+					local hum2 = murderer.Character:FindFirstChildOfClass("Humanoid")
+					if hum2 and hum2.Health <= 0 then
+						print("[GokuFarmer] murderer confirmed DEAD")
+						return true
+					end
+				end
+			end
+		end
+	end
+	print("[GokuFarmer] fling timeout after", attempts, "attempts")
+	return false
+end
+
+-- ===== GATILHO UNIFICADO: fling/reset no 50-coin OU bag full =====
+local function triggerAction(source, currentCoins)
+	print("[GokuFarmer] Trigger:", source, "coins:", currentCoins)
+	task.spawn(function()
+		if isResetting then return end
+		isResetting = true
+		coinsCollected = 0
+
+		-- FIX 3: pcall garante isResetting=false sempre
+		local ok, err = pcall(function()
+			if isLocalPlayerMurderer() then
+				print("[GokuFarmer] EU sou murderer — resetando")
+				doResetInternal()
+			elseif t2.AutoFling then
+				print("[GokuFarmer] OUTRO murderer — fling ate morrer")
+				flingMurdererUntilDead(FLING_MAX_TIME)
+			else
+				print("[GokuFarmer] AutoFling OFF — nada a fazer")
+			end
+		end)
+		if not ok then
+			warn("[GokuFarmer] trigger error:", err)
+		end
+
+		isResetting = false
+	end)
+end
+
+-- ===== EVENTO DE COLETA =====
+local spawn = task.spawn
+local u69 = ReplicatedStorage
+local u70 = LocalPlayer
+
+spawn(function()
+	local Remotes = u69:WaitForChild("Remotes", 5)
+	if Remotes then
+		local Gameplay = Remotes:WaitForChild("Gameplay", 5)
+		if Gameplay then
+			local CoinCollected = Gameplay:WaitForChild("CoinCollected", 5)
+			if CoinCollected then
+				CoinCollected.OnClientEvent:Connect(function(_, p4, p5)
+					if u11 and not isResetting then
+						coinsCollected = coinsCollected + 1
+						print("[GokuFarmer] coin", coinsCollected, "/", COINS_TO_RESET)
+						if coinsCollected >= COINS_TO_RESET then
+							triggerAction("50 coins", coinsCollected)
+							return
+						end
+					end
+
+					if p5 <= p4 and not u13 then
+						u13 = true
+						if u14 then pcall(function() u14:Cancel() end) u14 = nil end
+
+						-- FIX: se bag full ANTES de 50 moedas (capacidade < 50), ainda trigger
+						if u11 and coinsCollected > 0 and coinsCollected < COINS_TO_RESET and not isResetting then
+							triggerAction("bag full", coinsCollected)
+						else
+							-- comportamento original: pivotar pro lobby
+							local Character = u70.Character
+							if Character and Character:FindFirstChild("HumanoidRootPart") then
+								Character:PivotTo(CFrame.new(14, 517, -25))
+							end
+						end
+					end
+				end)
+			end
+		end
+	end
+end)
+
+local spawn2 = task.spawn
+spawn2(function()
+	while true do
+		task.wait(1)
+		local v107 = u22()
+		if not v107 then u13 = false end
+	end
+end)
+
+task.spawn(function()
+	while true do
+		task.wait(1)
+		if u11 and not farmRunning and not isResetting then
+			startFarmLoop()
+		end
+	end
+end)
+
+print("[GokuFarmer] loaded — fling estável (noclip via isResetting) + retry char nil + pcall + fallback bag full")
