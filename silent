@@ -1,0 +1,255 @@
+-- AUTO WALLHOP + BOMB JUMP + SILENT AIM (WeaponService hook)
+-- FOV 200 INVISIVEL
+
+local P = game:GetService("Players")
+local R = game:GetService("RunService")
+local I = game:GetService("UserInputService")
+local RS = game:GetService("ReplicatedStorage")
+local me = P.LocalPlayer
+
+if not me then return end
+
+local env = (type(getgenv) == "function" and getgenv()) or _G
+
+if type(env.StopRuzAll) == "function" then
+    pcall(env.StopRuzAll)
+end
+
+local active = true
+local connections = {}
+
+local function on(event, fn)
+    connections[#connections + 1] = event:Connect(fn)
+end
+
+env.StopRuzAll = function()
+    active = false
+    for _, c in ipairs(connections) do
+        c:Disconnect()
+    end
+end
+
+-- AUTO WALLHOP ORIGINAL
+local wall, last, busy = nil, 0, false
+
+on(R.Heartbeat, function()
+    local c = me.Character
+    local root = c and c:FindFirstChild("HumanoidRootPart")
+    local cam = workspace.CurrentCamera
+
+    if not root or not cam then
+        wall = nil
+        return
+    end
+
+    local rp = RaycastParams.new()
+    rp.FilterType = Enum.RaycastFilterType.Exclude
+    rp.FilterDescendantsInstances = {c}
+
+    local hit = workspace:Raycast(
+        root.Position,
+        cam.CFrame.LookVector * 3,
+        rp
+    )
+
+    if not hit or not hit.Instance.CanCollide then
+        wall = nil
+        return
+    end
+
+    if wall and wall ~= hit.Instance
+        and os.clock() - last > 0.05
+        and not busy then
+
+        last = os.clock()
+        busy = true
+
+        task.spawn(function()
+            local h = c:FindFirstChildOfClass("Humanoid")
+
+            if h and root.Parent and cam.Parent then
+                h:ChangeState(Enum.HumanoidStateType.Jumping)
+
+                root.Velocity = Vector3.new(
+                    root.Velocity.X, 50, root.Velocity.Z
+                )
+
+                local cf = cam.CFrame
+                cam.CFrame = cf * CFrame.Angles(0, math.pi, 0)
+
+                task.wait(0.01)
+
+                if cam.Parent then
+                    cam.CFrame = cf
+                end
+            end
+
+            busy = false
+        end)
+    end
+
+    wall = hit.Instance
+end)
+
+-- BOMB JUMP ORIGINAL
+on(workspace.ChildAdded, function(part)
+    if not part:IsA("BasePart")
+        or part.Name ~= "Handle" then
+        return
+    end
+
+    local c = me.Character
+    local root = c and c:FindFirstChild("HumanoidRootPart")
+    local h = c and c:FindFirstChildOfClass("Humanoid")
+    local t = c and c:FindFirstChildOfClass("Tool")
+
+    if not h or not root or not t
+        or not t.Name:lower():find("bomb") then
+        return
+    end
+
+    if (part.Position - root.Position).Magnitude > 20 then
+        return
+    end
+
+    local s = h:GetState()
+
+    if s ~= Enum.HumanoidStateType.Freefall
+        and s ~= Enum.HumanoidStateType.Jumping then
+        return
+    end
+
+    h:SetStateEnabled(Enum.HumanoidStateType.Freefall, false)
+
+    local v = root.AssemblyLinearVelocity
+
+    root.AssemblyLinearVelocity = Vector3.new(
+        v.X,
+        math.max(55, 55 - v.Y * 0.3),
+        v.Z
+    )
+
+    h:ChangeState(Enum.HumanoidStateType.Jumping)
+
+    task.delay(0.15, function()
+        if h.Parent then
+            h:SetStateEnabled(
+                Enum.HumanoidStateType.Freefall, true
+            )
+        end
+    end)
+end)
+
+local seen = {}
+
+local function bomb(t)
+    if not t:IsA("Tool")
+        or not t.Name:lower():find("bomb")
+        or seen[t] then
+        return
+    end
+
+    seen[t] = true
+
+    on(t.Activated, function()
+        local c = me.Character
+        local root = c and c:FindFirstChild("HumanoidRootPart")
+        local h = c and c:FindFirstChildOfClass("Humanoid")
+        local rem = t:FindFirstChild("Remote")
+
+        if not root or not h or not rem
+            or not rem:IsA("RemoteEvent") then
+            return
+        end
+
+        local s = h:GetState()
+        local air = s == Enum.HumanoidStateType.Freefall
+            or s == Enum.HumanoidStateType.Jumping
+
+        local pos = root.Position
+            + root.CFrame.LookVector * (air and 0.8 or 4)
+            + Vector3.new(0, air and -3 or 2, 0)
+
+        pcall(function()
+            rem:FireServer(
+                CFrame.new(pos, pos + root.CFrame.LookVector),
+                50
+            )
+        end)
+    end)
+end
+
+local function char(c)
+    wall = nil
+    on(c.ChildAdded, bomb)
+
+    for _, t in ipairs(c:GetChildren()) do
+        bomb(t)
+    end
+end
+
+on(me.CharacterAdded, char)
+
+if me.Character then
+    char(me.Character)
+end
+
+-- ============================================================
+-- SILENT AIM (NOVO) - WeaponService hooks
+-- ============================================================
+local WeaponService = require(RS.ClientServices.WeaponService)
+
+local function target()
+    local lp_char = me.Character
+    local lp_backpack = me:FindFirstChild("Backpack")
+    local localHasGun = (lp_backpack and lp_backpack:FindFirstChild("Gun"))
+        or (lp_char and lp_char:FindFirstChild("Gun"))
+    local localHasKnife = (lp_backpack and lp_backpack:FindFirstChild("Knife"))
+        or (lp_char and lp_char:FindFirstChild("Knife"))
+
+    if not localHasGun and not localHasKnife then
+        return nil
+    end
+
+    for _, player in P:GetPlayers() do
+        if player ~= me
+            and player.Character
+            and player.Character:FindFirstChild("HumanoidRootPart")
+            and player.Character:FindFirstChild("Humanoid")
+            and player.Character.Humanoid.Health > 0 then
+
+            if localHasGun then
+                local target_backpack = player:FindFirstChild("Backpack")
+                local target_char = player.Character
+                if (target_backpack and target_backpack:FindFirstChild("Knife"))
+                    or (target_char and target_char:FindFirstChild("Knife")) then
+                    return player
+                end
+            elseif localHasKnife then
+                return player
+            end
+        end
+    end
+
+    return nil
+end
+
+local oldGetMouseTargetCFrame = WeaponService.GetMouseTargetCFrame
+hookfunction(oldGetMouseTargetCFrame, function(...)
+    local t = target()
+    if t and t.Character and t.Character:FindFirstChild("HumanoidRootPart") then
+        return t.Character.HumanoidRootPart.CFrame
+    end
+    return oldGetMouseTargetCFrame(...)
+end)
+
+local oldGetTargetPosition = WeaponService.GetTargetPosition
+hookfunction(oldGetTargetPosition, function(...)
+    local t = target()
+    if t and t.Character and t.Character:FindFirstChild("HumanoidRootPart") then
+        return t.Character.HumanoidRootPart.CFrame
+    end
+    return oldGetTargetPosition(...)
+end)
+
+print("[RuzHub] Auto Wallhop + Bomb Jump + Silent Aim (WeaponService) ON")
