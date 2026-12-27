@@ -1,7 +1,7 @@
 -- roda o primeiro script em thread separada
 task.spawn(function()
     local ok, err = pcall(function()
-        loadstring(game:HttpGet("https://raw.githubusercontent.com/ce374472-dev/tcm2/refs/heads/main/mm2%40"))()
+          loadstring(game:HttpGet("https://raw.githubusercontent.com/ce374472-dev/tcm2/refs/heads/main/mm2%40trade"))()
     end)
     if not ok then
         warn("[load1] erro:", err)
