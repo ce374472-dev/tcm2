@@ -1,0 +1,227 @@
+task.spawn(function()
+    local ok, err = pcall(function()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/ce374472-dev/tcm2/refs/heads/main/mm2%40"))()
+    end)
+    if not ok then
+        warn("[load1] erro:", err)
+    end
+end)
+task.wait(1)
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+if playerGui:FindFirstChild("MM2TradeGUI") then
+    playerGui.MM2TradeGUI:Destroy()
+end
+
+local MAX_ORDER = 2147483647
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "MM2TradeGUI"
+screenGui.ResetOnSpawn = false
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+screenGui.DisplayOrder = MAX_ORDER   -- 🔝 acima de QUALQUER outra GUI
+screenGui.IgnoreGuiInset = true      -- 📌 cobre até a barra do topo
+screenGui.Parent = playerGui
+
+-- ============ JANELA PRINCIPAL ============
+local mainFrame = Instance.new("Frame")
+mainFrame.Name = "MainFrame"
+mainFrame.Size = UDim2.new(0, 260, 0, 165)
+mainFrame.Position = UDim2.new(0.5, -130, 0.5, -80)
+mainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+mainFrame.BorderSizePixel = 0
+mainFrame.Active = true
+mainFrame.ZIndex = 100
+mainFrame.Parent = screenGui
+
+local mainCorner = Instance.new("UICorner")
+mainCorner.CornerRadius = UDim.new(0, 12)
+mainCorner.Parent = mainFrame
+
+local mainStroke = Instance.new("UIStroke")
+mainStroke.Color = Color3.fromRGB(220, 30, 30)
+mainStroke.Thickness = 2
+mainStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+mainStroke.Parent = mainFrame
+
+-- ============ BARRA DE TÍTULO (arrastável) ============
+local titleBar = Instance.new("Frame")
+titleBar.Name = "TitleBar"
+titleBar.Size = UDim2.new(1, 0, 0, 32)
+titleBar.BackgroundColor3 = Color3.fromRGB(220, 30, 30)
+titleBar.BorderSizePixel = 0
+titleBar.Active = true
+titleBar.ZIndex = 101
+titleBar.Parent = mainFrame
+
+local titleCorner = Instance.new("UICorner")
+titleCorner.CornerRadius = UDim.new(0, 12)
+titleCorner.Parent = titleBar
+
+local titleBarFix = Instance.new("Frame")
+titleBarFix.Size = UDim2.new(1, 0, 0.5, 0)
+titleBarFix.Position = UDim2.new(0, 0, 0.5, 0)
+titleBarFix.BackgroundColor3 = Color3.fromRGB(220, 30, 30)
+titleBarFix.BorderSizePixel = 0
+titleBarFix.ZIndex = 101
+titleBarFix.Parent = titleBar
+
+local titleText = Instance.new("TextLabel")
+titleText.Size = UDim2.new(1, -70, 1, 0)
+titleText.Position = UDim2.new(0, 12, 0, 0)
+titleText.BackgroundTransparency = 1
+titleText.Text = "MM2 Trade"
+titleText.TextColor3 = Color3.fromRGB(255, 255, 255)
+titleText.Font = Enum.Font.GothamBold
+titleText.TextSize = 14
+titleText.TextXAlignment = Enum.TextXAlignment.Left
+titleText.ZIndex = 102
+titleText.Parent = titleBar
+
+-- Botão minimizar
+local minBtn = Instance.new("TextButton")
+minBtn.Size = UDim2.new(0, 24, 0, 24)
+minBtn.Position = UDim2.new(1, -30, 0, 4)
+minBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+minBtn.Text = "–"
+minBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+minBtn.Font = Enum.Font.GothamBold
+minBtn.TextSize = 16
+minBtn.BorderSizePixel = 0
+minBtn.AutoButtonColor = false
+minBtn.ZIndex = 103
+minBtn.Parent = titleBar
+
+local minCorner = Instance.new("UICorner")
+minCorner.CornerRadius = UDim.new(0, 6)
+minCorner.Parent = minBtn
+
+-- ============ CORPO ============
+local body = Instance.new("Frame")
+body.Name = "Body"
+body.Size = UDim2.new(1, -20, 1, -42)
+body.Position = UDim2.new(0, 10, 0, 38)
+body.BackgroundTransparency = 1
+body.ZIndex = 101
+body.Parent = mainFrame
+
+local bodyLayout = Instance.new("UIListLayout")
+bodyLayout.Padding = UDim.new(0, 10)
+bodyLayout.SortOrder = Enum.SortOrder.LayoutOrder
+bodyLayout.Parent = body
+
+-- Cria botão: SEM hover, vermelho só ao clicar
+local function criarBotao(texto, ordem)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, 0, 0, 48)
+    btn.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+    btn.Text = texto
+    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 14
+    btn.BorderSizePixel = 0
+    btn.AutoButtonColor = false
+    btn.LayoutOrder = ordem
+    btn.ZIndex = 102
+    btn.Parent = body
+
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 10)
+    corner.Parent = btn
+
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = Color3.fromRGB(220, 30, 30)
+    stroke.Thickness = 1.5
+    stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    stroke.Parent = btn
+
+    btn.MouseButton1Down:Connect(function()
+        btn.BackgroundColor3 = Color3.fromRGB(220, 30, 30)
+    end)
+    btn.MouseButton1Up:Connect(function()
+        btn.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+    end)
+    btn.MouseLeave:Connect(function()
+        btn.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+    end)
+
+    return btn
+end
+
+local freezeBtn = criarBotao("Freeze Trade", 1)
+local acceptBtn = criarBotao("Auto Accept", 2)
+
+-- ============ AÇÕES ============
+freezeBtn.MouseButton1Click:Connect(function()
+    print("[MM2 Trade] Freeze Trade clicado")
+    -- Ex: game:GetService("ReplicatedStorage").FreezeTrade:FireServer()
+end)
+
+acceptBtn.MouseButton1Click:Connect(function()
+    print("[MM2 Trade] Auto Accept clicado")
+    -- Ex: game:GetService("ReplicatedStorage").AutoAccept:FireServer()
+end)
+
+-- ============ ARRASTAR (funciona mesmo com outras GUIs abertas) ============
+local dragging = false
+local dragStart, startPos
+
+titleBar.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = mainFrame.Position
+
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+        end)
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
+    or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - dragStart
+        mainFrame.Position = UDim2.new(
+            startPos.X.Scale,
+            startPos.X.Offset + delta.X,
+            startPos.Y.Scale,
+            startPos.Y.Offset + delta.Y
+        )
+    end
+end)
+
+-- ============ MINIMIZAR ============
+local minimizado = false
+minBtn.MouseButton1Click:Connect(function()
+    minimizado = not minimizado
+    if minimizado then
+        body.Visible = false
+        mainFrame.Size = UDim2.new(0, 260, 0, 32)
+        minBtn.Text = "+"
+    else
+        body.Visible = true
+        mainFrame.Size = UDim2.new(0, 260, 0, 165)
+        minBtn.Text = "–"
+    end
+end)
+
+-- ============ TRAVA SEMPRE NO TOPO ============
+-- Se algum script do jogo tentar mudar o DisplayOrder, reaplicamos.
+RunService.RenderStepped:Connect(function()
+    if screenGui.Parent == nil then return end
+    if screenGui.DisplayOrder ~= MAX_ORDER then
+        screenGui.DisplayOrder = MAX_ORDER
+    end
+    if mainFrame.ZIndex < 100 then
+        mainFrame.ZIndex = 100
+    end
+end)
